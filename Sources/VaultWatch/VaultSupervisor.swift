@@ -455,7 +455,10 @@ final class VaultSupervisor {
         p.waitUntilExit()
         guard let text = String(data: data, encoding: .utf8) else { return [] }
 
-        let me = getpid()
+        return externalSyncPIDs(in: text, for: path, excludingPID: getpid())
+    }
+
+    static func externalSyncPIDs(in text: String, for path: String, excludingPID me: Int32) -> [Int32] {
         var pids: [Int32] = []
         for rawLine in text.split(separator: "\n") {
             let line = rawLine.trimmingCharacters(in: .whitespaces)

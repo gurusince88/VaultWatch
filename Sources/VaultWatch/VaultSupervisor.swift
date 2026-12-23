@@ -465,9 +465,17 @@ final class VaultSupervisor {
             guard let space = line.firstIndex(of: " "), let pid = Int32(line[..<space]), pid != me else { continue }
             let cmd = String(line[line.index(after: space)...])
             let tokens = cmd.split(separator: " ").map(String.init)
-            let isObSync = tokens.contains("sync")
-                && (cmd.contains("obsidian-headless") || tokens.contains(where: { $0.hasSuffix("/ob") }))
-            if isObSync && cmd.contains(path) { pids.append(pid) }
+            // ps flattens argv: retain spaces in the path until the next option.
+            guard let syncIndex = tokens.firstIndex(of: "sync"), syncIndex > 0 else { continue }
+            let executable = tokens[0].split(separator: "/").last.map(String.init) ?? ""
+            let isObSync = (executable == "ob" && syncIndex == 1)
+                || (executable == "node" && syncIndex == 2
+                    && (tokens[1].hasSuffix("/ob") || tokens[1].contains("obsidian-headless/")))
+            guard isObSync, let marker = cmd.range(of: " --path ") else { continue }
+            let remainder = cmd[marker.upperBound...]
+            let end = remainder.range(of: " -")?.lowerBound ?? remainder.endIndex
+            let candidate = String(remainder[..<end]).trimmingCharacters(in: .whitespaces)
+            if candidate == path { pids.append(pid) }
         }
         return pids
     }

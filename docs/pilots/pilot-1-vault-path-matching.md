@@ -23,8 +23,10 @@ This has not been reproduced in the running app. Start with a failing test that 
 1. A failing test shows the false match before the fix, in its own commit.
 2. Matching is a pure function that takes process-list text and a vault path and returns PIDs, so
    tests never start `ps` or `ob`.
-3. The value after `--path` must equal the vault path. It ends at the end of the command or where the
-   next option begins (a space followed by `-`). Vault paths often contain spaces.
+3. The value after `--path` (including `--path=<value>`) must equal the vault path after stripping
+   trailing slashes from both values, preserving root `/`. It ends at the end of the command or at
+   a known `ob sync` option (`--continuous`, `--path`, `--help`, or `-h`, matched as complete
+   option names). Vault paths may contain spaces and ` -`, which must remain part of the value.
 4. Tests cover: exact match; a sibling with the same prefix; a nested vault; a path with spaces; a
    trailing slash; `--continuous` before and after `--path`; `ob sync-status` (not a sync); and
    VaultWatch's own PID.

@@ -465,7 +465,12 @@ final class VaultSupervisor {
             guard let space = line.firstIndex(of: " "), let pid = Int32(line[..<space]), pid != me else { continue }
             let cmd = String(line[line.index(after: space)...])
             // ps flattens argv, including spaces in executable and script paths.
-            let invocation = #"^(?:ob|/[^\n]*?/ob) sync |^(?:node|/[^\n]*?/node) (?:[^\n]*?/ob|[^\n]*?obsidian-headless/[^\n]+) sync "#
+            // A space before an absolute argument or flag ends an executable/script path.
+            // Other spaces (such as Application Support) remain part of that path.
+            let pathCharacters = #"(?:(?! [/-])[^\n])*?"#
+            let invocation = #"^(?:ob|/"# + pathCharacters + #"/ob) sync |^(?:node|/"#
+                + pathCharacters + #"/node) (?:-[^ \n]+ )*(?:"# + pathCharacters
+                + #"/ob|"# + pathCharacters + #"obsidian-headless/"# + pathCharacters + #") sync "#
             guard let sync = cmd.range(of: invocation, options: .regularExpression) else { continue }
             let arguments = String(cmd[sync.upperBound...])
             guard let marker = arguments.range(of: #"(?:^| )--path(?: |=)"#, options: .regularExpression) else { continue }

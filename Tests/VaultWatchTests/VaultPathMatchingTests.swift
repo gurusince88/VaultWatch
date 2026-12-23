@@ -33,6 +33,28 @@ final class VaultPathMatchingTests: XCTestCase {
         }
     }
 
+    func testWrapperAndSearchProcessesDoNotMatch() {
+        let commands = [
+            "/bin/sh -c /opt/bin/ob sync --path /Vaults/Notes",
+            "/usr/bin/caffeinate -i /opt/bin/ob sync --path /Vaults/Notes",
+            "/usr/bin/grep -r /opt/bin/ob sync --path /Vaults/Notes",
+            "/usr/bin/grep /opt/bin/ob sync --path /Vaults/Notes",
+            "/bin/sh -c /opt/bin/node /opt/bin/ob sync --path /Vaults/Notes",
+            "node /opt/wrapper.js /opt/bin/ob sync --path /Vaults/Notes",
+            "node /opt/wrapper.js /opt/obsidian-headless/cli.js sync --path /Vaults/Notes",
+        ]
+        for command in commands {
+            XCTAssertEqual(VaultSupervisor.externalSyncPIDs(in: "101 " + command,
+                           for: "/Vaults/Notes", excludingPID: 999), [], command)
+        }
+    }
+
+    func testNodeScriptStopsAtSubcommandBeforeSyncInVaultName() {
+        let command = "101 node /opt/lib/node_modules/obsidian-headless/cli.js sync --path /Vaults/My sync notes --continuous"
+        XCTAssertEqual(VaultSupervisor.externalSyncPIDs(in: command,
+                       for: "/Vaults/My sync notes", excludingPID: 999), [101])
+    }
+
     func testOwnPIDAndMalformedLinesAreIgnored() {
         let text = "999 ob sync --path /Vaults/Notes\ninvalid\n101 ob sync --path /Vaults/Notes\n102 ob sync --path /Vaults/Notes"
         XCTAssertEqual(VaultSupervisor.externalSyncPIDs(in: text, for: "/Vaults/Notes", excludingPID: 999), [101, 102])

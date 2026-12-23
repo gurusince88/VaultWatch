@@ -455,17 +455,40 @@ final class VaultSupervisor {
         p.waitUntilExit()
         guard let text = String(data: data, encoding: .utf8) else { return [] }
 
-        let me = getpid()
+        return externalSyncPIDs(in: text, for: path, excludingPID: getpid())
+    }
+
+    static func externalSyncPIDs(in text: String, for path: String, excludingPID me: Int32) -> [Int32] {
         var pids: [Int32] = []
         for rawLine in text.split(separator: "\n") {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard let space = line.firstIndex(of: " "), let pid = Int32(line[..<space]), pid != me else { continue }
             let cmd = String(line[line.index(after: space)...])
-            let tokens = cmd.split(separator: " ").map(String.init)
-            let isObSync = tokens.contains("sync")
-                && (cmd.contains("obsidian-headless") || tokens.contains(where: { $0.hasSuffix("/ob") }))
-            if isObSync && cmd.contains(path) { pids.append(pid) }
+            // ps flattens argv, including spaces in executable and script paths.
+            // A space before an absolute argument or flag ends an executable/script path.
+            // Other spaces (such as Application Support) remain part of that path.
+            let pathCharacters = #"(?:(?! [/-])[^\n])*?"#
+            let invocation = #"^(?:ob|/"# + pathCharacters + #"/ob) sync |^(?:node|/"#
+                + pathCharacters + #"/node) (?:-[^ \n]+ )*(?:"# + pathCharacters
+                + #"/ob|"# + pathCharacters + #"obsidian-headless/"# + pathCharacters + #") sync "#
+            guard let sync = cmd.range(of: invocation, options: .regularExpression) else { continue }
+            let arguments = String(cmd[sync.upperBound...])
+            guard let marker = arguments.range(of: #"(?:^| )--path(?: |=)"#, options: .regularExpression) else { continue }
+            let remainder = arguments[marker.upperBound...]
+            // ob 0.0.14 (Commander): --path, --continuous, and built-in help.
+            // Match whole option names, so " - Work" and " --continuous-notes" stay in paths.
+            let end = remainder.range(of: #" (?:--continuous|--path|--help|-h)(?= |$|=)"#,
+                                      options: .regularExpression)?.lowerBound ?? remainder.endIndex
+            let candidate = String(remainder[..<end])
+            if withoutTrailingSlashes(candidate) == withoutTrailingSlashes(path) { pids.append(pid) }
         }
         return pids
     }
+
+    private static func withoutTrailingSlashes(_ path: String) -> String {
+        var result = path
+        while result.count > 1 && result.hasSuffix("/") { result.removeLast() }
+        return result
+    }
+
 }

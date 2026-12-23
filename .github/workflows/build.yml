@@ -103,6 +103,9 @@ jobs:
           echo "Signing as: $IDENTITY"
           echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
 
+      - name: Test
+        run: swift test
+
       - name: Build
         env:
           UNIVERSAL: "1"

@@ -8,6 +8,7 @@ let package = Package(
         .executableTarget(
             name: "VaultWatch",
             path: "Sources/VaultWatch"
-        )
+        ),
+        .testTarget(name: "VaultWatchTests", dependencies: ["VaultWatch"])
     ]
 )
